@@ -732,3 +732,17 @@ class TestUserMessagePreviewConfig:
         preview = DEFAULT_CONFIG["display"]["user_message_preview"]
         assert preview["first_lines"] == 2
         assert preview["last_lines"] == 2
+
+
+class TestStreamingDefaultConfig:
+    """display.streaming defaults to ON (streaming-first / first-token latency).
+
+    Regression for the code/docs mismatch: DEFAULT_CONFIG (and the cli.py
+    fallback) shipped ``streaming: False`` while cli-config.yaml.example
+    documented ``streaming: true`` as "(default)" and a tip told users to
+    enable it. This test pins the documented default; it fails on the old
+    ``False`` and passes once the default is flipped on.
+    """
+
+    def test_default_config_enables_streaming(self):
+        assert DEFAULT_CONFIG["display"]["streaming"] is True

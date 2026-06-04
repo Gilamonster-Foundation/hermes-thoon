@@ -953,7 +953,12 @@ DEFAULT_CONFIG = {
         "tui_auto_resume_recent": False,
         "bell_on_complete": False,
         "show_reasoning": False,
-        "streaming": False,
+        # hermes-thoon default: stream the final answer token-by-token as it
+        # arrives (newt-style streaming-first — minimizes perceived first-token
+        # latency). Override with display.streaming: false to wait for the full
+        # response before rendering. Existing configs that already pin a value
+        # are untouched by the migration; only fresh installs pick up this default.
+        "streaming": True,
         "timestamps": False,      # Show [HH:MM] on user and assistant labels
         "final_response_markdown": "strip",  # render | strip | raw
         # Preserve recent classic CLI output across Ctrl+L, /redraw, and
