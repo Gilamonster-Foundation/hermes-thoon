@@ -106,7 +106,7 @@ TIPS = [
 
     # --- Configuration ---
     "Set display.bell_on_complete: true in config.yaml to hear a bell when long tasks finish.",
-    "Set display.streaming: true to see tokens appear in real time as the model generates.",
+    "Streaming is on by default — set display.streaming: false to wait for the full response instead of seeing tokens appear in real time.",
     "Set display.show_reasoning: true to watch the model's chain-of-thought reasoning.",
     "Set display.compact: true to reduce whitespace in output for denser information.",
     "Set display.busy_input_mode: queue to queue messages instead of interrupting the agent, or steer to inject them mid-run via /steer.",
