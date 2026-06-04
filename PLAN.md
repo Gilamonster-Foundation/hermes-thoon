@@ -40,6 +40,63 @@ contract.
    focus on the plugin glue (50–100 lines of Python) and trust the
    primitive's behaviour from its own test suite.
 
+## Leverage, don't reinvent: reuse the Gilamonster Rust stack
+
+The original `thoon-*` scaffold was written as a **clean-room
+reimplementation** of fast primitives (dashmap tool registry,
+grep-regex/globset file ops, rusqlite FTS5). But the sibling
+projects in the Gilamonster agent line have already **built, tested,
+and shipped to PyPI** most of what these phases need:
+
+- **[newt-agent](https://github.com/Gilamonster-Foundation/newt-agent)**
+  ships `newt-agent-py` (a maturin PyO3 wheel) exposing `newt_agent.core`,
+  `.tools`, `.inference`, `.coder`, `.eval`, `.acp_worker`, `.mcp`. Notably it
+  has a tokio/`reqwest`-pooled **inference client with streaming** — a hot path
+  this plan originally omitted.
+- **[agent-bridle](https://github.com/Gilamonster-Foundation/agent-bridle)**
+  is the line-wide tool/capability layer: a Caveats-confined (Landlock L3)
+  tool registry + shell/web/fs tools, with three frontends (in-proc PyO3,
+  `agent-bridle-mcp` server, subprocess).
+- **[agent-mesh](https://github.com/Gilamonster-Foundation/agent-mesh)**
+  is the canonical `Caveats` ocap lattice (`agent-mesh-protocol` 0.6).
+
+**Decision (extract shared crates).** Rather than make `thoon-*` depend on the
+newt *application*, and rather than keep duplicating its primitives, we converge
+newt and `thoon-*` onto small **framework-neutral primitive crates** that both
+consume. One fast implementation per primitive, shared by the whole line — no
+duplication, no app-level coupling, still crates.io-publishable and
+upstream-cherry-pickable.
+
+| Primitive | Shared crate (home) | Replaces the planned greenfield | Also consumed by |
+| --- | --- | --- | --- |
+| Tool registry / dispatch + ocap | `agent-bridle-core` + `agent-mesh-protocol` Caveats | `thoon-toolreg`'s from-scratch dashmap/schemars | `newt-tools` |
+| File ops (search/read/write/patch) | **new** shared fileops primitive (home in `agent-bridle`) | `thoon-fileops` | `newt-tools` fs ops |
+| SQLite pool / FTS5 | `thoon-sqlite` — **genuinely new** (newt has no equivalent) | — keep as the one new neutral primitive | — |
+| **Inference client (new target)** | reuse `newt-agent-py` wheel now; extract `inference-core` from `newt-inference` later | (was missing from this plan) | `newt-inference` |
+
+`thoon-*` and `newt-tools` become thin adapters over the shared crate; the
+`hermes-thoon-*` Python shims are unchanged in shape (they still wrap a wheel and
+claim a plugin slot).
+
+**Immediate, arms-length reuse (no new Rust, ships first).** Because Hermes
+already speaks MCP as a **client** (`tools/mcp_tool.py`), pointing it at the
+prebuilt `agent-bridle-mcp` (or `newt-mcp-server`) binary via `config.yaml`
+`mcp_servers` registers the confined Rust shell/web/fs tools with **zero Python
+code** — a config-only offload of the most-used tool paths, with ocap
+confinement for free. An optional capability-gated `newt-agent-py` vLLM provider
+gives the same for local inference.
+
+**Publishability guardrail.** Keep the shared crates crates.io-clean: the
+`brush` git-dep stays isolated to the shell tool, consumed only via the
+`agent-bridle-mcp` *binary*, never as a `thoon-*` Cargo dependency. The
+MIT-cherry-pickable surface stays the thin Python shim depending on an
+Apache-2.0 wheel — no Rust enters upstream's tree.
+
+**Status.** B0 (align the `thoon/` workspace to pyo3 0.28, matching newt-agent +
+agent-bridle on agent-mesh-protocol 0.6) is the prerequisite that lets `thoon-*`
+link these shared crates without ABI skew. Tracked alongside this plan's Phases
+0–4 below.
+
 ## Contribution Posture
 
 `hermes-thoon` is **not a long-term divergent fork.** Every package in
