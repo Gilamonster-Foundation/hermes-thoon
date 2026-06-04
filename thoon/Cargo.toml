@@ -16,7 +16,12 @@ license = "Apache-2.0"
 repository = "https://github.com/Gilamonster-Foundation/hermes-thoon"
 
 [workspace.dependencies]
-pyo3 = { version = "0.22", features = ["extension-module", "abi3-py310"] }
+# pyo3 pinned to 0.28 to match newt-agent and agent-bridle (both 0.28 on
+# agent-mesh-protocol 0.6). Alignment lets thoon-* link the shared primitive
+# crates (agent-bridle-core, the extracted fileops crate, newt cores) at the
+# Rust level without ABI skew, instead of reimplementing them. abi3-py310 keeps
+# one wheel working across CPython 3.10+.
+pyo3 = { version = "0.28", features = ["extension-module", "abi3-py310"] }
 thiserror = "1.0"
 
 [profile.release]
